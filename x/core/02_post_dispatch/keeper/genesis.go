@@ -44,6 +44,15 @@ func InitGenesis(ctx sdk.Context, k Keeper, data *types.GenesisState) {
 		}
 	}
 
+	for _, hook := range data.PausableHooks {
+		if exists, err := k.coreKeeper.MailboxIdExists(ctx, hook.MailboxId); !exists || err != nil {
+			panic(types.ErrMailboxDoesNotExist)
+		}
+		if err := k.pausableHooks.Set(ctx, hook.Id.GetInternalId(), hook); err != nil {
+			panic(err)
+		}
+	}
+
 	for _, hook := range data.RateLimitedHooks {
 		if exists, err := k.coreKeeper.MailboxIdExists(ctx, hook.MailboxId); !exists || err != nil {
 			panic(types.ErrMailboxDoesNotExist)
@@ -138,6 +147,16 @@ func ExportGenesis(ctx sdk.Context, k Keeper) *types.GenesisState {
 		panic(err)
 	}
 
+	iterPausableHooks, err := k.pausableHooks.Iterate(ctx, nil)
+	if err != nil {
+		panic(err)
+	}
+
+	pausableHooks, err := iterPausableHooks.Values()
+	if err != nil {
+		panic(err)
+	}
+
 	iterRateLimitedHooks, err := k.rateLimitedHooks.Iterate(ctx, nil)
 	if err != nil {
 		panic(err)
@@ -164,6 +183,7 @@ func ExportGenesis(ctx sdk.Context, k Keeper) *types.GenesisState {
 		MerkleTreeHooks:  merkleTreeHooks,
 		NoopHooks:        noopHooks,
 		AggregationHooks: aggregationHooks,
+		PausableHooks:    pausableHooks,
 		RateLimitedHooks: rateLimitedHooks,
 		TokenRateLimits:  tokenRateLimits,
 	}
