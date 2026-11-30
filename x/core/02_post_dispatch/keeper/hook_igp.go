@@ -42,14 +42,15 @@ func (i InterchainGasPaymasterHookHandler) Exists(ctx context.Context, hookId ut
 
 // PayForGas executes an InterchainGasPayment using `QuoteGasPayment` beforehand and returns the charged fees.
 func (i InterchainGasPaymasterHookHandler) PayForGas(ctx context.Context, hookId util.HexAddress, sender string, messageId util.HexAddress, destinationDomain uint32, gasLimit math.Int, maxFee sdk.Coins) (sdk.Coins, error) {
-	if maxFee.Empty() {
-		return sdk.NewCoins(), fmt.Errorf("maxFee is required")
-	}
-
 	// Account for the gas overhead and update the gas limit accordingly.
 	requiredPayment, newGasLimit, err := i.QuoteGasPayment(ctx, hookId, destinationDomain, gasLimit)
 	if err != nil {
 		return sdk.NewCoins(), err
+	}
+
+	// A zero quote needs no fee allowance.
+	if !requiredPayment.IsZero() && maxFee.Empty() {
+		return sdk.NewCoins(), fmt.Errorf("maxFee is required")
 	}
 
 	if !maxFee.IsAllGTE(requiredPayment) {

@@ -131,6 +131,51 @@ var _ = Describe("hook_igp_test.go", Ordered, func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("required payment exceeds max hyperlane fee"))
 	})
+
+	DescribeTable("accepts an empty fee ceiling only for a valid zero quote", func(price, rate math.Int, maxFee sdk.Coins) {
+		_, err := s.RunTx(&types.MsgSetDestinationGasConfig{
+			Owner: creator.Address,
+			IgpId: hookId,
+			DestinationGasConfig: &types.DestinationGasConfig{
+				RemoteDomain: 2,
+				GasOracle:    &types.GasOracle{GasPrice: price, TokenExchangeRate: rate},
+				GasOverhead:  math.NewInt(100000),
+			},
+		})
+		Expect(err).To(BeNil())
+
+		ctx := s.Ctx().WithEventManager(sdk.NewEventManager())
+		before := s.App().BankKeeper.GetAllBalances(ctx, creator.AccAddress)
+		charged, err := s.App().HyperlaneKeeper.PostDispatch(ctx, mailboxId, hookId,
+			util.StandardHookMetadata{Address: creator.AccAddress, GasLimit: math.NewInt(100000)},
+			util.HyperlaneMessage{Destination: 2}, maxFee)
+		Expect(err).To(BeNil())
+		Expect(charged).To(BeEmpty())
+		Expect(s.App().BankKeeper.GetAllBalances(ctx, creator.AccAddress)).To(Equal(before))
+		igp, err := s.App().HyperlaneKeeper.PostDispatchKeeper.Igps.Get(ctx, hookId.GetInternalId())
+		Expect(err).To(BeNil())
+		Expect(igp.ClaimableFees).To(BeEmpty())
+		Expect(ctx.EventManager().Events()).To(BeEmpty())
+	},
+		Entry("zero price", math.ZeroInt(), math.NewInt(1e10), sdk.NewCoins()),
+		Entry("nil ceiling", math.ZeroInt(), math.NewInt(1e10), sdk.Coins(nil)),
+		Entry("zero exchange rate", math.NewInt(1e9), math.ZeroInt(), sdk.NewCoins()),
+		Entry("payment rounds to zero", math.OneInt(), math.OneInt(), sdk.NewCoins()),
+	)
+
+	It("rejects an empty fee ceiling when payment is positive", func() {
+		_, err := s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, hookId,
+			util.StandardHookMetadata{Address: creator.AccAddress, GasLimit: math.NewInt(100000)},
+			util.HyperlaneMessage{Destination: 2}, sdk.NewCoins())
+		Expect(err).To(MatchError("maxFee is required"))
+	})
+
+	It("validates destination configuration before accepting an empty fee ceiling", func() {
+		_, err := s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, hookId,
+			util.StandardHookMetadata{Address: creator.AccAddress, GasLimit: math.NewInt(100000)},
+			util.HyperlaneMessage{Destination: 3}, sdk.NewCoins())
+		Expect(err).To(MatchError("remote domain 3 is not supported"))
+	})
 })
 
 func createDummyIgp(s *i.KeeperTestSuite, creator string, denom string) (util.HexAddress, error) {
