@@ -176,7 +176,6 @@ var _ = Describe("hook_igp_test.go", Ordered, func() {
 			util.HyperlaneMessage{Destination: 3}, sdk.NewCoins())
 		Expect(err).To(MatchError("remote domain 3 is not supported"))
 	})
-
 })
 
 func createDummyIgp(s *i.KeeperTestSuite, creator string, denom string) (util.HexAddress, error) {
