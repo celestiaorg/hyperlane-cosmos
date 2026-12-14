@@ -22,6 +22,8 @@ An '!' indicates a state machine breaking change.
 
 ### Bug Fixes
 
+- ! Charge 1 gas per message byte before each aggregation sub-ISM verifies a message, since every sub-ISM hashes the whole message again.
+- ! Charge 36,000 gas before every multisig ISM signature recovery, in addition to 1,000 per provided signature, so aggregation ISMs pay for every recovery their sub-ISMs perform. `VerifyMultisig` now takes a `context.Context`.
 - ! Allow zero-quote IGP dispatches without a fee allowance.
 
 - Fix core genesis validation panicking on messages or a missing post dispatch genesis, and checking the mailbox message count against received messages only.

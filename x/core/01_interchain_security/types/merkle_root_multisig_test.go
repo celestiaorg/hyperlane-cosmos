@@ -547,7 +547,7 @@ var _ = Describe("merkle_root_multisig.go", Ordered, func() {
 		// Assert
 		Expect(err).To(BeNil())
 		Expect(verify).To(BeTrue())
-		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(3000))
+		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(2*types.GasPerSignatureRecovery + 3*1000))
 	})
 
 	// Verifies metadata and messages submitted by a Hyperlane Relayer.
@@ -570,7 +570,7 @@ var _ = Describe("merkle_root_multisig.go", Ordered, func() {
 		verify, err := merkleRootMultiSig.Verify(s.Ctx(), validMetadata, validMessage)
 
 		// Assert
-		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(1000))
+		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(types.GasPerSignatureRecovery + 1000))
 		Expect(err).To(BeNil())
 		Expect(verify).To(BeTrue())
 	})

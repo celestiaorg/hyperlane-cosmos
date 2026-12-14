@@ -33,6 +33,7 @@ TEST CASES - message_id_multisig.go
 * Verify (invalid) duplicate validators with different casing are rejected
 * Verify (invalid) stored validator set exceeds maximum
 * Verify (valid) multi-sig signature
+* Verify (invalid) charges only for recoveries performed before a mismatch
 
 */
 
@@ -510,9 +511,35 @@ var _ = Describe("message_id_multisig.go", Ordered, func() {
 		verify, err := messageIdMultisigIsm.Verify(s.Ctx(), metadata.Bytes(), message)
 
 		// Assert
-		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(3000))
+		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(2*types.GasPerSignatureRecovery + 3*1000))
 		Expect(err).To(BeNil())
 		Expect(verify).To(BeTrue())
+	})
+
+	It("Verify (invalid) charges only for recoveries performed before a mismatch", func() {
+		// Arrange
+		messageIdMultisigIsm := types.MessageIdMultisigISM{
+			Validators: []string{PrivateKeys[1].address, PrivateKeys[2].address},
+			Threshold:  2,
+		}
+
+		message := util.HyperlaneMessage{}
+		metadata := types.MessageIdMultisigMetadata{}
+		digest := metadata.Digest(&message)
+
+		// The first signer is not a validator, so verification stops after one recovery.
+		metadata.Signatures = [][]byte{
+			signDigest(digest[:], PrivateKeys[0].privateKey),
+			signDigest(digest[:], PrivateKeys[2].privateKey),
+		}
+
+		// Act
+		verify, err := messageIdMultisigIsm.Verify(s.Ctx(), metadata.Bytes(), message)
+
+		// Assert
+		Expect(err).To(BeNil())
+		Expect(verify).To(BeFalse())
+		Expect(int(s.Ctx().GasMeter().GasConsumed())).To(Equal(types.GasPerSignatureRecovery + 2*1000))
 	})
 })
 
