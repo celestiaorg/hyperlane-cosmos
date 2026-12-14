@@ -29,10 +29,11 @@ func (m *MessageIdMultisigISM) Verify(ctx context.Context, rawMetadata []byte, m
 
 	digest := metadata.Digest(&message)
 
-	// Charge Cosmos gas for each signature verification.
+	// Charge Cosmos gas for parsing each provided signature; VerifyMultisig
+	// charges separately for each signature it recovers.
 	sdk.UnwrapSDKContext(ctx).GasMeter().ConsumeGas(storetypes.Gas(1000*len(metadata.Signatures)), "ism signature verification")
 
-	return VerifyMultisig(m.Validators, m.Threshold, metadata.Signatures, digest)
+	return VerifyMultisig(ctx, m.Validators, m.Threshold, metadata.Signatures, digest)
 }
 
 func (m *MessageIdMultisigISM) GetThreshold() uint32 {

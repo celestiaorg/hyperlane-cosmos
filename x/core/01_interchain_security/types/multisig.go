@@ -1,9 +1,11 @@
 package types
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 
@@ -15,13 +17,21 @@ import (
 // an unbounded list.
 const MaxMultisigValidators = 100
 
+// GasPerSignatureRecovery is charged before every secp256k1 public key
+// recovery, pricing one recovery (~170 us pure Go at ~4.7 ns per gas). It is
+// charged per recovery, not per message, so ISMs that verify sub-ISMs, such as
+// an aggregation ISM whose sub-ISMs share overlapping metadata ranges, pay for
+// every recovery they cause.
+const GasPerSignatureRecovery = 36_000
+
 type MultisigISM interface {
 	GetValidators() []string
 	GetThreshold() uint32
 }
 
 // VerifyMultisig reports whether enough validators signed the message digest.
-func VerifyMultisig(validators []string, threshold uint32, signatures [][]byte, digest [32]byte) (bool, error) {
+// It charges GasPerSignatureRecovery before each signature it recovers.
+func VerifyMultisig(ctx context.Context, validators []string, threshold uint32, signatures [][]byte, digest [32]byte) (bool, error) {
 	// Checked here as well as on creation so that ISMs stored before the cap
 	// existed are rejected before their validator set is decoded.
 	if err := validateValidatorCount(validators); err != nil {
@@ -43,7 +53,9 @@ func VerifyMultisig(validators []string, threshold uint32, signatures [][]byte, 
 	validatorIndex := 0
 
 	// It is assumed that the signatures are ordered the same way as the validators.
+	gasMeter := sdk.UnwrapSDKContext(ctx).GasMeter()
 	for i := 0; i < int(threshold); i++ {
+		gasMeter.ConsumeGas(GasPerSignatureRecovery, "ism signature recovery")
 		recoveredPubkey, err := util.RecoverEthSignature(digest[:], signatures[i])
 		if err != nil {
 			return false, fmt.Errorf("failed to recover validator signature: %w", err)

@@ -6,6 +6,7 @@ import (
 	"cosmossdk.io/errors"
 	"github.com/bcp-innovations/hyperlane-cosmos/util"
 	"github.com/bcp-innovations/hyperlane-cosmos/x/core/01_interchain_security/types"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
 // AggregationISMHandler
@@ -35,11 +36,17 @@ func (m *AggregationISMHandler) Verify(ctx context.Context, ismId util.HexAddres
 		return false, errors.Wrap(types.ErrInvalidAggregationMetadata, err.Error())
 	}
 
+	// Every sub-ISM hashes the whole message again, so charge for each pass.
+	messageGas := uint64(util.BodyOffset+len(message.Body)) * types.GasPerSubISMMessageByte
+	gasMeter := sdk.UnwrapSDKContext(ctx).GasMeter()
+
 	var verifiedCount uint32
 	for i, module := range aggregationIsm.Modules {
 		if subMetadata[i] == nil {
 			continue
 		}
+
+		gasMeter.ConsumeGas(messageGas, "aggregation ism sub-ism message")
 
 		// call the top level Verify method on the core module
 		// this method will then recursively invoke the Verify method on all the sub ISMs

@@ -1,6 +1,7 @@
 package keeper_test
 
 import (
+	"encoding/binary"
 	"fmt"
 
 	storetypes "cosmossdk.io/store/types"
@@ -43,6 +44,8 @@ TEST CASES - aggregation_ism_handler_test.go
 * Verify (invalid) - metadata range out of bounds
 * Verify (invalid) - metadata range with start after end
 * Verify (invalid) - gas limit bounds number of sub-ISM calls
+* Verify (valid) - sub-ISMs sharing one metadata range pay for every recovery
+* Verify (valid) - each sub-ISM pays for the message bytes it hashes
 * Genesis (valid) - export and import of aggregation ISM
 */
 
@@ -509,6 +512,72 @@ var _ = Describe("aggregation_ism_handler.go", Ordered, func() {
 
 		// Assert
 		Expect(act).To(Panic())
+	})
+
+	It("Verify (valid) - sub-ISMs sharing one metadata range pay for every recovery", func() {
+		// Arrange
+		const subIsms = 16
+		privateKey, err := crypto.GenerateKey()
+		Expect(err).To(BeNil())
+
+		// Distinct multisig ISMs with the same validator pass the duplicate check.
+		modules := make([]util.HexAddress, subIsms)
+		for k := range modules {
+			modules[k] = createMessageIdMultisigIsm(crypto.PubkeyToAddress(privateKey.PublicKey).Hex())
+		}
+		ismId := mustCreateAggregationIsm(modules, subIsms)
+
+		message := util.HyperlaneMessage{Version: 3, Nonce: 7, Origin: 1, Destination: 2, Body: []byte("hello")}
+		multisigMetadata := types.MessageIdMultisigMetadata{MerkleIndex: 7}
+		digest := multisigMetadata.Digest(&message)
+		signature, err := crypto.Sign(digest[:], privateKey)
+		Expect(err).To(BeNil())
+		signature[64] += 27
+		multisigMetadata.Signatures = [][]byte{signature}
+		shared := multisigMetadata.Bytes()
+
+		// Every range points at the same multisig metadata.
+		header := subIsms * 8
+		metadata := make([]byte, header, header+len(shared))
+		for k := 0; k < subIsms; k++ {
+			binary.BigEndian.PutUint32(metadata[k*8:], uint32(header))
+			binary.BigEndian.PutUint32(metadata[k*8+4:], uint32(header+len(shared)))
+		}
+		metadata = append(metadata, shared...)
+
+		ctx := s.Ctx().WithGasMeter(storetypes.NewInfiniteGasMeter())
+
+		// Act
+		result, err := s.App().HyperlaneKeeper.Verify(ctx, ismId, metadata, message)
+
+		// Assert
+		Expect(err).To(BeNil())
+		Expect(result).To(BeTrue())
+		Expect(ctx.GasMeter().GasConsumed()).To(BeNumerically(">=", uint64(subIsms*types.GasPerSignatureRecovery)))
+	})
+
+	It("Verify (valid) - each sub-ISM pays for the message bytes it hashes", func() {
+		// Arrange
+		const subIsms = 8
+		modules := registerMockIsms(subIsms)
+		ismId := mustCreateAggregationIsm(modules, subIsms)
+
+		subMetadata := make([][]byte, subIsms)
+		for k := range subMetadata {
+			subMetadata[k] = []byte{0x01}
+		}
+		metadata := types.FormatAggregationMetadata(subMetadata)
+
+		message := util.HyperlaneMessage{Version: 3, Body: make([]byte, 64*1024)}
+		ctx := s.Ctx().WithGasMeter(storetypes.NewInfiniteGasMeter())
+
+		// Act
+		result, err := s.App().HyperlaneKeeper.Verify(ctx, ismId, metadata, message)
+
+		// Assert
+		Expect(err).To(BeNil())
+		Expect(result).To(BeTrue())
+		Expect(ctx.GasMeter().GasConsumed()).To(BeNumerically(">=", uint64(subIsms*len(message.Bytes())*types.GasPerSubISMMessageByte)))
 	})
 
 	It("Genesis (valid) - export and import of aggregation ISM", func() {

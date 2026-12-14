@@ -14,6 +14,12 @@ var _ HyperlaneInterchainSecurityModule = &AggregationISM{}
 // MaxAggregationModules matches the EVM implementation, which indexes modules with a uint8.
 const MaxAggregationModules = 255
 
+// GasPerSubISMMessageByte is charged per byte of the message before each
+// sub-ISM verifies it. Every sub-ISM hashes the whole message again, so the
+// aggregation ISM charges for each pass rather than relying on the tx-size gas
+// paid once for the message.
+const GasPerSubISMMessageByte = 1
+
 // GetId implements HyperlaneInterchainSecurityModule.
 func (m *AggregationISM) GetId() (util.HexAddress, error) {
 	return m.Id, nil
