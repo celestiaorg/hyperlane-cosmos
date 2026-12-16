@@ -3,6 +3,7 @@ package keeper_test
 import (
 	"time"
 
+	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
 	i "github.com/bcp-innovations/hyperlane-cosmos/tests/integration"
 	"github.com/bcp-innovations/hyperlane-cosmos/util"
@@ -113,7 +114,24 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 		Expect(err).To(MatchError(types.ErrInvalidRateLimit))
 	})
 
-	It("RemoveRateLimit removes a token rate limit and unconfigured tokens reject", func() {
+	It("a required hook allows new tokens without consuming another token's capacity", func() {
+		setRateLimit(s, creator.Address, rateLimitedHookId, tokenId, math.NewInt(86_400))
+		_, err := s.RunTx(&coreTypes.MsgSetMailbox{
+			Owner:        creator.Address,
+			MailboxId:    mailboxId,
+			RequiredHook: &rateLimitedHookId,
+		})
+		Expect(err).To(BeNil())
+
+		newToken := util.CreateMockHexAddress("warp-token", 2)
+		dispatchTestMessage(s, s.Ctx(), mailboxId, newToken, recipient, math.NewInt(86_401))
+		limits := keeper.ExportGenesis(s.Ctx(), s.App().HyperlaneKeeper.PostDispatchKeeper).TokenRateLimits
+		Expect(limits).To(HaveLen(1))
+		Expect(limits[0].TokenId).To(Equal(tokenId))
+		Expect(limits[0].FilledLevel).To(Equal(math.NewInt(86_400)))
+	})
+
+	It("RemoveRateLimit allows transfers above the former limit", func() {
 		setRateLimit(s, creator.Address, rateLimitedHookId, tokenId, math.NewInt(86_400))
 
 		_, err := s.RunTx(&types.MsgRemoveRateLimit{
@@ -123,10 +141,24 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 		})
 		Expect(err).To(BeNil())
 
+		message := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(86_401))
+		charged, err := s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, message, sdk.NewCoins())
+		Expect(err).To(BeNil())
+		Expect(charged).To(BeEmpty())
+	})
+
+	It("PostDispatch rejects an unreadable rate limit", func() {
+		key, err := collections.EncodeKeyWithPrefix(
+			types.TokenRateLimitsKey,
+			collections.PairKeyCodec(collections.Uint64Key, collections.BytesKey),
+			types.TokenRateLimitKey(rateLimitedHookId, tokenId),
+		)
+		Expect(err).To(BeNil())
+		s.Ctx().KVStore(s.App().UnsafeFindStoreKey(coreTypes.ModuleName)).Set(key, []byte{0xff})
+
 		message := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
 		_, err = s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, message, sdk.NewCoins())
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring(types.ErrRateLimitNotConfigured.Error()))
+		Expect(err).To(MatchError(collections.ErrEncoding))
 	})
 
 	It("RateLimitedHook HookType and Exists", func() {
@@ -175,7 +207,8 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 	It("PostDispatch rejects wrong mailbox, malformed bodies, non-latest messages, and exceeded limits", func() {
 		setRateLimit(s, creator.Address, rateLimitedHookId, tokenId, math.NewInt(86_400))
 
-		message := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
+		unlimitedToken := util.CreateMockHexAddress("warp-token", 2)
+		message := dispatchTestMessage(s, s.Ctx(), mailboxId, unlimitedToken, recipient, math.NewInt(1))
 		wrongMailboxId, err := createDummyMailbox(s, creator.Address)
 		Expect(err).To(BeNil())
 		_, err = s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), wrongMailboxId, rateLimitedHookId, util.StandardHookMetadata{}, message, sdk.NewCoins())
@@ -187,9 +220,7 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 		Expect(err).To(MatchError(types.ErrInvalidTokenMessage))
 		Expect(err.Error()).To(ContainSubstring("token message body must be at least 64 bytes"))
 
-		stale := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
-		_ = dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
-		_, err = s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, stale, sdk.NewCoins())
+		_, err = s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, message, sdk.NewCoins())
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring(types.ErrInvalidDispatchedMessage.Error()))
 

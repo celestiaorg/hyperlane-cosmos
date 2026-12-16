@@ -31,7 +31,7 @@ func NewRateLimitedHookCmd() *cobra.Command {
 func CmdCreateRateLimitedHook() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create [mailbox-id]",
-		Short: "Create a mailbox hook that blocks transfers of tokens without a configured limit",
+		Short: "Create a mailbox hook that rate limits only configured tokens",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			clientCtx, err := client.GetClientTxContext(cmd)
@@ -66,7 +66,7 @@ func CmdCreateRateLimitedHook() *cobra.Command {
 func CmdSetRateLimit() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set [hook-id] [token-id] [max-capacity]",
-		Short: "Set a token's rate limit to allow transfers within its available capacity",
+		Short: "Set a token's outbound transfer limit on this hook",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			clientCtx, err := client.GetClientTxContext(cmd)
@@ -113,7 +113,7 @@ func CmdSetRateLimit() *cobra.Command {
 func CmdRemoveRateLimit() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "remove [hook-id] [token-id]",
-		Short: "Remove a token's limit and block transfers through this hook until a new limit is set",
+		Short: "Remove this hook's rate limit for the token and allow unlimited transfers",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			clientCtx, err := client.GetClientTxContext(cmd)

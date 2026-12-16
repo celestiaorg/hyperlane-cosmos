@@ -771,9 +771,8 @@ func (m *MsgCreateAggregationHookResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_MsgCreateAggregationHookResponse proto.InternalMessageInfo
 
-// MsgCreateRateLimitedHook creates a hook that blocks transfers for every token
-// until the hook owner sets a limit for that token, including tokens added
-// later.
+// MsgCreateRateLimitedHook creates a hook with no limits by default.
+// Tokens remain unlimited until the owner sets a limit for them.
 type MsgCreateRateLimitedHook struct {
 	// owner ...
 	Owner string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
@@ -859,8 +858,7 @@ func (m *MsgCreateRateLimitedHookResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_MsgCreateRateLimitedHookResponse proto.InternalMessageInfo
 
-// MsgSetRateLimit enables transfers through this hook up to the token's
-// available capacity.
+// MsgSetRateLimit sets a token's outbound transfer limit on this hook.
 type MsgSetRateLimit struct {
 	// owner ...
 	Owner string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
@@ -949,8 +947,7 @@ func (m *MsgSetRateLimitResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_MsgSetRateLimitResponse proto.InternalMessageInfo
 
-// MsgRemoveRateLimit blocks transfers of this token through the hook until the
-// hook owner sets a new limit.
+// MsgRemoveRateLimit restores unlimited transfers for this token on this hook.
 type MsgRemoveRateLimit struct {
 	// owner ...
 	Owner string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`

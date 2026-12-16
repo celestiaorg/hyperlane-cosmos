@@ -2,8 +2,10 @@ package keeper
 
 import (
 	"context"
+	stderrors "errors"
 	"math/big"
 
+	"cosmossdk.io/collections"
 	"cosmossdk.io/errors"
 	"cosmossdk.io/math"
 
@@ -38,9 +40,8 @@ func (r RateLimitedHookHandler) QuoteDispatch(_ context.Context, _, _ util.HexAd
 	return sdk.NewCoins(), nil
 }
 
-// PostDispatch validates and consumes rate-limit capacity for a Warp token message.
-// It rejects messages from the wrong mailbox, non-latest messages, unconfigured token IDs,
-// malformed token message bodies, and transfers above the token's current rate-limit level.
+// PostDispatch verifies the mailbox and latest dispatch for every message.
+// Only senders with a configured limit consume capacity.
 func (r RateLimitedHookHandler) PostDispatch(ctx context.Context, mailboxId, hookId util.HexAddress, _ util.StandardHookMetadata, message util.HyperlaneMessage, _ sdk.Coins) (sdk.Coins, error) {
 	hook, err := r.k.rateLimitedHooks.Get(ctx, hookId.GetInternalId())
 	if err != nil {
@@ -62,8 +63,11 @@ func (r RateLimitedHookHandler) PostDispatch(ctx context.Context, mailboxId, hoo
 
 	key := types.TokenRateLimitKey(hookId, message.Sender)
 	tokenRateLimit, err := r.k.tokenRateLimits.Get(ctx, key)
+	if stderrors.Is(err, collections.ErrNotFound) {
+		return sdk.NewCoins(), nil
+	}
 	if err != nil {
-		return sdk.NewCoins(), errors.Wrapf(types.ErrRateLimitNotConfigured, "hook: %s token: %s", hookId.String(), message.Sender.String())
+		return sdk.NewCoins(), err
 	}
 
 	amount, err := tokenMessageAmount(message.Body)
