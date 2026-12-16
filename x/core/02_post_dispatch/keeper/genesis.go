@@ -44,20 +44,21 @@ func InitGenesis(ctx sdk.Context, k Keeper, data *types.GenesisState) {
 		}
 	}
 
-	for _, aggregationHook := range data.AggregationHooks {
-		if err := k.validateAggregationHooks(ctx, aggregationHook.Hooks); err != nil {
-			panic(err)
-		}
-		if err := k.aggregationHooks.Set(ctx, aggregationHook.Id.GetInternalId(), aggregationHook); err != nil {
-			panic(err)
-		}
-	}
-
 	for _, hook := range data.RateLimitedHooks {
 		if exists, err := k.coreKeeper.MailboxIdExists(ctx, hook.MailboxId); !exists || err != nil {
 			panic(types.ErrMailboxDoesNotExist)
 		}
 		if err := k.rateLimitedHooks.Set(ctx, hook.Id.GetInternalId(), hook); err != nil {
+			panic(err)
+		}
+	}
+
+	// Aggregation validates that every child hook has already been restored.
+	for _, aggregationHook := range data.AggregationHooks {
+		if err := k.validateAggregationHooks(ctx, aggregationHook.Hooks); err != nil {
+			panic(err)
+		}
+		if err := k.aggregationHooks.Set(ctx, aggregationHook.Id.GetInternalId(), aggregationHook); err != nil {
 			panic(err)
 		}
 	}

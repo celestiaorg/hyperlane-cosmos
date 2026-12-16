@@ -135,7 +135,7 @@ func currentBlockUnix(ctx context.Context) uint64 {
 // tokenMessageAmount decodes the Hyperlane TokenMessage amount from bytes 32:64.
 func tokenMessageAmount(body []byte) (math.Int, error) {
 	if len(body) < 64 {
-		return math.Int{}, errors.Wrapf(types.ErrInvalidRateLimitedHook, "token message body must be at least 64 bytes: %d", len(body))
+		return math.Int{}, errors.Wrapf(types.ErrInvalidTokenMessage, "token message body must be at least 64 bytes: %d", len(body))
 	}
 
 	amount := new(big.Int).SetBytes(body[32:64])

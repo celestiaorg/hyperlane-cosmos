@@ -12,6 +12,7 @@ var (
 	ErrInvalidRateLimitedHook            = errors.Register(SubModuleName, 7, "invalid rate limited hook")
 	ErrRateLimitNotConfigured            = errors.Register(SubModuleName, 8, "rate limit not configured")
 	ErrRateLimitExceeded                 = errors.Register(SubModuleName, 9, "rate limit exceeded")
+	ErrInvalidTokenMessage               = errors.Register(SubModuleName, 10, "invalid token message")
 	ErrInvalidDispatchedMessage          = errors.Register(SubModuleName, 11, "invalid dispatched message")
-	ErrRateLimitNotSet                   = errors.Register(SubModuleName, 12, "rate limit not set")
+	ErrInvalidRateLimit                  = errors.Register(SubModuleName, 12, "invalid rate limit")
 )

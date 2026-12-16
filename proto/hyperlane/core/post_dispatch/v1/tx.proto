@@ -245,7 +245,9 @@ message MsgCreateAggregationHookResponse {
   ];
 }
 
-// MsgCreateRateLimitedHook ...
+// MsgCreateRateLimitedHook creates a hook that blocks transfers for every token
+// until the hook owner sets a limit for that token, including tokens added
+// later.
 message MsgCreateRateLimitedHook {
   option (cosmos.msg.v1.signer) = "owner";
   option (amino.name) = "hyperlane/v1/MsgCreateRateLimitedHook";
@@ -270,7 +272,8 @@ message MsgCreateRateLimitedHookResponse {
   ];
 }
 
-// MsgSetRateLimit ...
+// MsgSetRateLimit enables transfers through this hook up to the token's
+// available capacity.
 message MsgSetRateLimit {
   option (cosmos.msg.v1.signer) = "owner";
   option (amino.name) = "hyperlane/v1/MsgSetRateLimit";
@@ -302,7 +305,8 @@ message MsgSetRateLimit {
 // MsgSetRateLimitResponse ...
 message MsgSetRateLimitResponse {}
 
-// MsgRemoveRateLimit ...
+// MsgRemoveRateLimit blocks transfers of this token through the hook until the
+// hook owner sets a new limit.
 message MsgRemoveRateLimit {
   option (cosmos.msg.v1.signer) = "owner";
   option (amino.name) = "hyperlane/v1/MsgRemoveRateLimit";

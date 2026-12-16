@@ -110,8 +110,7 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 			TokenId:     tokenId,
 			MaxCapacity: math.NewInt(86_399),
 		})
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring(types.ErrRateLimitNotSet.Error()))
+		Expect(err).To(MatchError(types.ErrInvalidRateLimit))
 	})
 
 	It("RemoveRateLimit removes a token rate limit and unconfigured tokens reject", func() {
@@ -185,7 +184,7 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 
 		malformed := dispatchRawTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, []byte("short"))
 		_, err = s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, malformed, sdk.NewCoins())
-		Expect(err).To(HaveOccurred())
+		Expect(err).To(MatchError(types.ErrInvalidTokenMessage))
 		Expect(err.Error()).To(ContainSubstring("token message body must be at least 64 bytes"))
 
 		stale := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
@@ -230,18 +229,26 @@ var _ = Describe("hook_rate_limited_test.go", Ordered, func() {
 		Expect(tokenRateLimit1.EffectiveTokenRateLimit.CurrentLevel).To(Equal(math.NewInt(864_000)))
 	})
 
-	It("Genesis export preserves rate limited hooks and token rate limits", func() {
+	It("Genesis round trip preserves aggregated rate limited hooks and token rate limits", func() {
 		setRateLimit(s, creator.Address, rateLimitedHookId, tokenId, math.NewInt(86_400))
 		message := dispatchTestMessage(s, s.Ctx(), mailboxId, tokenId, recipient, math.NewInt(1))
 		_, err := s.App().HyperlaneKeeper.PostDispatch(s.Ctx(), mailboxId, rateLimitedHookId, util.StandardHookMetadata{}, message, sdk.NewCoins())
 		Expect(err).To(BeNil())
 
+		// RunTx exports genesis, clears the store and calls InitGenesis.
+		children := []util.HexAddress{noopHookId, rateLimitedHookId}
+		_, err = createDummyAggregationHook(s, creator.Address, children)
+		Expect(err).To(BeNil())
+
 		genesis := keeper.ExportGenesis(s.Ctx(), s.App().HyperlaneKeeper.PostDispatchKeeper)
+		Expect(genesis.AggregationHooks).To(HaveLen(1))
+		Expect(genesis.AggregationHooks[0].Hooks).To(Equal(children))
 		Expect(genesis.RateLimitedHooks).To(HaveLen(1))
 		Expect(genesis.RateLimitedHooks[0].Id).To(Equal(rateLimitedHookId))
 		Expect(genesis.TokenRateLimits).To(HaveLen(1))
 		Expect(genesis.TokenRateLimits[0].HookId).To(Equal(rateLimitedHookId))
 		Expect(genesis.TokenRateLimits[0].TokenId).To(Equal(tokenId))
+		Expect(genesis.TokenRateLimits[0].FilledLevel).To(Equal(math.NewInt(86_399)))
 	})
 })
 

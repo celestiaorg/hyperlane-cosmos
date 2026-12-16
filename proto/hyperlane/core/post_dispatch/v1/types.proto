@@ -1,12 +1,12 @@
 syntax = "proto3";
 package hyperlane.core.post_dispatch.v1;
 
+option go_package = "github.com/bcp-innovations/hyperlane-cosmos/x/core/02_post_dispatch/types";
+
 import "amino/amino.proto";
-import "cosmos/base/v1beta1/coin.proto";
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
-
-option go_package = "github.com/bcp-innovations/hyperlane-cosmos/x/core/02_post_dispatch/types";
+import "cosmos/base/v1beta1/coin.proto";
 
 // InterchainGasPaymaster ...
 message InterchainGasPaymaster {

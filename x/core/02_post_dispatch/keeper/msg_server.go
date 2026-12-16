@@ -189,7 +189,7 @@ func (ms msgServer) SetRateLimit(ctx context.Context, msg *types.MsgSetRateLimit
 	}
 
 	if msg.MaxCapacity.LT(types.RateLimitDuration) {
-		return nil, errors.Wrapf(types.ErrRateLimitNotSet, "max capacity must be at least %s", types.RateLimitDuration.String())
+		return nil, errors.Wrapf(types.ErrInvalidRateLimit, "max capacity must be at least %s", types.RateLimitDuration.String())
 	}
 
 	hook, err := ms.k.rateLimitedHooks.Get(ctx, msg.HookId.GetInternalId())
